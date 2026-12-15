@@ -93,17 +93,20 @@ jobs:
           done
           ls feeds/rtl9617c
 
-      - name: Apply homeproxy fixes (walabc branches)
+      - name: Install fixed homeproxy (walabc/homeproxy @ walabc)
         run: |
           cd openwrt
-          git -C feeds/luci apply --verbose \
-            "$GITHUB_WORKSPACE/patches/homeproxy/001-walabc-homeproxy-fixes.patch"
+          git clone --depth 1 -b walabc https://github.com/walabc/homeproxy.git /tmp/homeproxy-fixed
+          rm -rf feeds/luci/applications/luci-app-homeproxy
+          cp -a /tmp/homeproxy-fixed feeds/luci/applications/luci-app-homeproxy
+          rm -rf feeds/luci/applications/luci-app-homeproxy/.git
           HP=feeds/luci/applications/luci-app-homeproxy
-          grep -q 'dns_hijack_wait.sh' "$HP/root/etc/init.d/homeproxy" || { echo "dns hijack patch missing"; exit 1; }
-          grep -q 'wGET(url, user_agent, allow_insecure)' "$HP/root/etc/homeproxy/scripts/homeproxy.uc" || { echo "allow_insecure patch missing"; exit 1; }
-          grep -q 'server_ports' "$HP/root/etc/homeproxy/scripts/update_subscriptions.uc" || { echo "hy2 mport patch missing"; exit 1; }
+          grep -q 'dns_hijack_wait.sh' "$HP/root/etc/init.d/homeproxy" || { echo "dns hijack fix missing"; exit 1; }
+          grep -q 'hysteria_hopping_port' "$HP/root/etc/homeproxy/scripts/update_subscriptions.uc" || { echo "hy2 mport fix missing"; exit 1; }
+          grep -q 'wGET(url, ua, insecure)' "$HP/root/etc/homeproxy/scripts/homeproxy.uc" || { echo "allow_insecure fix missing"; exit 1; }
+          test -f "$HP/root/etc/homeproxy/ruleset/geosite-cn.srs" || { echo "local ruleset missing"; exit 1; }
           sh -n "$HP/root/etc/init.d/homeproxy"
-          echo "homeproxy patched"
+          echo "fixed homeproxy installed"
 
       - name: Inject image files
         run: |
