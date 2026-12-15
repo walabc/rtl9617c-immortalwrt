@@ -7,8 +7,14 @@ uci -q batch <<'EOT'
 set system.@system[0].hostname='PON-AIO'
 set system.@system[0].timezone='CST-8'
 set system.@system[0].zonename='Asia/Shanghai'
+set network.lan.ipaddr='192.168.2.1'
+set network.lan.netmask='255.255.255.0'
 commit system
+commit network
 EOT
+
+# root 密码 = password
+printf 'password\npassword\n' | passwd root >/dev/null 2>&1
 
 # BBR 需要 fq 作为默认 qdisc（kmod-tcp-bbr 只设拥塞控制算法）
 [ -e /etc/sysctl.d/13-default-qdisc.conf ] || \
