@@ -1,0 +1,18 @@
+#!/bin/sh
+#
+# PT1500-H10 / RTL9617C first-boot defaults
+#
+
+uci -q batch <<'EOT'
+set system.@system[0].hostname='PON-AIO'
+set system.@system[0].timezone='CST-8'
+set system.@system[0].zonename='Asia/Shanghai'
+commit system
+EOT
+
+# BBR 需要 fq 作为默认 qdisc（kmod-tcp-bbr 只设拥塞控制算法）
+[ -e /etc/sysctl.d/13-default-qdisc.conf ] || \
+	echo 'net.core.default_qdisc=fq' > /etc/sysctl.d/13-default-qdisc.conf
+sysctl -w net.core.default_qdisc=fq >/dev/null 2>&1
+
+exit 0
