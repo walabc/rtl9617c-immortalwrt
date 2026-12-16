@@ -412,3 +412,7 @@ CONFIG_ZONE_DMA32=y
 CONFIG_ZSTD_COMMON=y
 CONFIG_ZSTD_COMPRESS=y
 CONFIG_ZSTD_DECOMPRESS=y
+
+# BBR pacing: build sch_fq into the kernel (no kmod package exists)
+CONFIG_NET_SCHED=y
+CONFIG_NET_SCH_FQ=y
