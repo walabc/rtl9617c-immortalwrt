@@ -111,6 +111,7 @@ jobs:
           grep -q 'dns_hijack_wait.sh' "$HP/root/etc/init.d/homeproxy" || { echo "dns hijack fix missing"; exit 1; }
           grep -q 'hysteria_hopping_port' "$HP/root/etc/homeproxy/scripts/update_subscriptions.uc" || { echo "hy2 mport fix missing"; exit 1; }
           grep -q 'wGET(url, ua, insecure)' "$HP/root/etc/homeproxy/scripts/homeproxy.uc" || { echo "allow_insecure fix missing"; exit 1; }
+          grep -q '^function ruleset_spec' "$HP/root/etc/homeproxy/scripts/generate_client.uc" || { echo "ruleset_spec hoist fix missing"; exit 1; }
           test -f "$HP/root/etc/homeproxy/ruleset/geosite-cn.srs" || { echo "local ruleset missing"; exit 1; }
           sh -n "$HP/root/etc/init.d/homeproxy"
           echo "fixed homeproxy installed"
@@ -121,6 +122,9 @@ jobs:
           mkdir -p files
           cp -a "$GITHUB_WORKSPACE/variants/$VARIANT/files/." files/
           chmod 755 files/etc/uci-defaults/99-pon-aio-hp
+          grep -q "confdir='/tmp/dnsmasq.d'" files/etc/uci-defaults/99-pon-aio-hp || { echo "uci-defaults: confdir missing"; exit 1; }
+          grep -q "luci.main.lang='zh_cn'" files/etc/uci-defaults/99-pon-aio-hp || { echo "uci-defaults: zh_cn lang missing"; exit 1; }
+          grep -q "set network.br_iptv.name='br-iptv'" files/etc/uci-defaults/99-pon-aio-hp || { echo "uci-defaults: IPTV bridge missing"; exit 1; }
           find files -type f
 
       - name: Configure
@@ -137,6 +141,8 @@ jobs:
           cat "$GITHUB_WORKSPACE/variants/$VARIANT/packages.append" >> .config
           make defconfig
           grep -q "^CONFIG_TARGET_rtl9617c_generic_DEVICE_${DEVICE}=y" .config || { echo "target lost"; exit 1; }
+          grep -q '^CONFIG_LUCI_LANG_zh_Hans=y' .config || { echo "CONFIG_LUCI_LANG_zh_Hans missing"; exit 1; }
+          grep -q '^CONFIG_PACKAGE_luci-i18n-base-zh-cn=y' .config || { echo "luci-i18n-base-zh-cn missing"; exit 1; }
           for p in rtl9617c-pe-offload luci-app-rtl9617c-pe luci-app-homeproxy sing-box \
                    easytier luci-app-easytier luci-app-lucky kmod-nft-fullcone \
                    kmod-nft-tproxy kmod-tcp-bbr dnsmasq-full odhcp6c; do
@@ -160,7 +166,7 @@ jobs:
           [ -n "$IMG" ] || { echo "no sysupgrade image"; exit 1; }
           echo "IMG=$IMG bytes=$(stat -c%s "$IMG")"
           for p in rtl9617c-pe-offload luci-app-homeproxy sing-box easytier lucky \
-                   kmod-nft-fullcone kmod-tcp-bbr dnsmasq-full; do
+                   kmod-nft-fullcone kmod-tcp-bbr dnsmasq-full luci-i18n-base-zh-cn; do
             grep -q "^${p} " bin/targets/$TARGET_DIR/*.manifest || echo "WARN: $p missing in manifest"
           done
 

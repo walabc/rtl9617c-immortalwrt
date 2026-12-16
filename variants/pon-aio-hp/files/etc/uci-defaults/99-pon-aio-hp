@@ -7,14 +7,117 @@ uci -q batch <<'EOT'
 set system.@system[0].hostname='PON-AIO'
 set system.@system[0].timezone='CST-8'
 set system.@system[0].zonename='Asia/Shanghai'
-set network.lan.ipaddr='192.168.2.1'
-set network.lan.netmask='255.255.255.0'
+set luci.main.lang='zh_cn'
 commit system
-commit network
+commit luci
 EOT
 
 # root 密码 = password
 printf 'password\npassword\n' | passwd root >/dev/null 2>&1
+
+# homeproxy DNS 接管依赖 dnsmasq 的 conf-dir
+uci -q set dhcp.@dnsmasq[0].confdir='/tmp/dnsmasq.d'
+uci -q commit dhcp
+
+# ---- 网络拓扑：LAN1-3 上网，LAN4 专用于 IPTV（VLAN 3300 单播 + 4075 组播）----
+while uci -q get network.@device[0] >/dev/null 2>&1; do
+    uci -q delete network.@device[0]
+done
+uci -q delete network.wan6
+
+uci -q batch <<'EOT'
+set network.br_lan=device
+set network.br_lan.name='br-lan'
+set network.br_lan.type='bridge'
+add_list network.br_lan.ports='lan1'
+add_list network.br_lan.ports='lan2'
+add_list network.br_lan.ports='lan3'
+
+set network.wan_vlan=device
+set network.wan_vlan.name='pon0.100'
+set network.wan_vlan.type='8021q'
+set network.wan_vlan.ifname='pon0'
+set network.wan_vlan.vid='100'
+set network.wan_vlan.macaddr='04:E3:C8:3E:86:38'
+
+set network.iptv_3300=device
+set network.iptv_3300.name='pon0.3300'
+set network.iptv_3300.type='8021q'
+set network.iptv_3300.ifname='pon0'
+set network.iptv_3300.vid='3300'
+add_list network.iptv_3300.egress_qos_mapping='0:5'
+add_list network.iptv_3300.egress_qos_mapping='1:5'
+add_list network.iptv_3300.egress_qos_mapping='2:5'
+add_list network.iptv_3300.egress_qos_mapping='3:5'
+add_list network.iptv_3300.egress_qos_mapping='4:5'
+add_list network.iptv_3300.egress_qos_mapping='5:5'
+add_list network.iptv_3300.egress_qos_mapping='6:5'
+add_list network.iptv_3300.egress_qos_mapping='7:5'
+set network.iptv_3300.rpfilter='0'
+set network.iptv_3300.isolate='1'
+set network.iptv_3300.multicast_router='2'
+
+set network.iptv_4075=device
+set network.iptv_4075.name='pon0.4075'
+set network.iptv_4075.type='8021q'
+set network.iptv_4075.ifname='pon0'
+set network.iptv_4075.vid='4075'
+add_list network.iptv_4075.egress_qos_mapping='0:5'
+add_list network.iptv_4075.egress_qos_mapping='1:5'
+add_list network.iptv_4075.egress_qos_mapping='2:5'
+add_list network.iptv_4075.egress_qos_mapping='3:5'
+add_list network.iptv_4075.egress_qos_mapping='4:5'
+add_list network.iptv_4075.egress_qos_mapping='5:5'
+add_list network.iptv_4075.egress_qos_mapping='6:5'
+add_list network.iptv_4075.egress_qos_mapping='7:5'
+set network.iptv_4075.rpfilter='0'
+set network.iptv_4075.isolate='1'
+set network.iptv_4075.learning='0'
+set network.iptv_4075.unicast_flood='0'
+set network.iptv_4075.broadcast_flood='0'
+set network.iptv_4075.multicast_router='0'
+
+set network.br_iptv=device
+set network.br_iptv.name='br-iptv'
+set network.br_iptv.type='bridge'
+add_list network.br_iptv.ports='lan4'
+add_list network.br_iptv.ports='pon0.3300'
+add_list network.br_iptv.ports='pon0.4075'
+set network.br_iptv.igmp_snooping='0'
+
+set network.lan.device='br-lan'
+set network.lan.proto='static'
+set network.lan.ipaddr='192.168.2.1'
+set network.lan.netmask='255.255.255.0'
+set network.lan.ip6assign='60'
+
+set network.wan.device='pon0.100'
+set network.wan.proto='pppoe'
+set network.wan.ipv6='auto'
+set network.wan.mtu='1492'
+
+set network.iptv=device
+set network.iptv.device='br-iptv'
+set network.iptv.proto='none'
+commit network
+EOT
+
+# ---- PON 身份与 IPTV（与现网 SG651H 克隆一致）----
+uci -q batch <<'EOT'
+set pon.pon.enabled='1'
+set pon.pon.mode='xgpon'
+set pon.pon.loid='CD144510391X0804014'
+set pon.pon.vendor_id='STAR'
+set pon.pon.serial_number='STAR173E8638'
+set pon.pon.onu_mac='04:E3:C8:3E:86:38'
+set pon.iptv='iptv'
+set pon.iptv.mode='dedicated'
+set pon.iptv.upstream_tagged='1'
+set pon.iptv.upstream_vid='3300'
+set pon.iptv.mcast_vid='4075'
+set pon.iptv.mcast_hw='1'
+commit pon
+EOT
 
 # BBR 需要 fq 作为默认 qdisc（kmod-tcp-bbr 只设拥塞控制算法）
 [ -e /etc/sysctl.d/13-default-qdisc.conf ] || \
