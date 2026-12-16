@@ -78,6 +78,13 @@ jobs:
           FEEDS
           sed -i 's/^ *//' feeds.conf.default
 
+      - name: Patch kernel config (enable sch_fq for BBR)
+        run: |
+          cd openwrt
+          grep -q '^CONFIG_NET_SCH_FQ=y' target/linux/rtl9617c/config-6.18 || \
+            printf '\nCONFIG_NET_SCHED=y\nCONFIG_NET_SCH_FQ=y\n' >> target/linux/rtl9617c/config-6.18
+          grep -nE 'NET_SCHED|NET_SCH_FQ' target/linux/rtl9617c/config-6.18 | tail -4
+
       - name: Update feeds
         run: |
           cd openwrt
