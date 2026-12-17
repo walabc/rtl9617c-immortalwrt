@@ -96,7 +96,7 @@ set network.wan.proto='pppoe'
 set network.wan.ipv6='auto'
 set network.wan.mtu='1492'
 
-set network.iptv=device
+set network.iptv=interface
 set network.iptv.device='br-iptv'
 set network.iptv.proto='none'
 commit network
