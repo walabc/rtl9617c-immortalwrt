@@ -44,3 +44,13 @@ grep -q 'server_ports' feeds/luci/applications/luci-app-homeproxy/root/etc/homep
 | `files/etc/homeproxy/ruleset/*.srs` | 本地规则集（homeproxy 修复版读本地 srs） |
 | `files/etc/sysctl.d/13-default-qdisc.conf` | BBR 配套 `fq` |
 | `files/etc/uci-defaults/99-pon-aio-hp` | 主机名/时区/qdisc 首启设置 |
+
+## 默认网络与 IPTV（当前版本）
+
+- `lan1 lan2 lan3` 在 `br-lan`（普通上网 + WiFi 接入）
+- `lan4` 为 IPTV 专用口，与 `pon0.3300`、`pon0.4075` 一起桥接到 `br-iptv`（dedicated / L2 HW）
+- `pon.iptv.mode=dedicated`，`upstream_pcp=5`，两个 VLAN 的 `egress_qos_mapping` 均为 `0:5…7:5`
+- `br-iptv` 关闭 IGMP snooping；`pon0.3300` isolate + multicast_router=2；`pon0.4075` isolate + learning=0 + unicast/broadcast flood=0 + multicast_router=0
+- `udpxy`、`luci-app-udpxy`、`luci-i18n-udpxy-zh-cn` 已安装；因为当前为 L2 专用口模式，udpxy 默认 `disabled=1`，可在 LuCI 手动启用（切回 L3 时用）
+- Lucky、EasyTier 默认停用（`enabled=0`），保留安装与配置
+- homeproxy IPv6 支持等用户配置由用户自行在 LuCI 设置，固件默认不写入
