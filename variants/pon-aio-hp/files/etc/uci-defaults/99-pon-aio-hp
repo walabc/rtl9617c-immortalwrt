@@ -1,6 +1,7 @@
 #!/bin/sh
 #
 # PT1500-H10 / RTL9617C first-boot defaults
+# LAN1-4 = br-lan; IPTV = L3 multicast proxy (omcproxy) + udpxy HTTP proxy
 #
 
 uci -q batch <<'EOT'
@@ -19,7 +20,7 @@ printf 'password\npassword\n' | passwd root >/dev/null 2>&1
 uci -q set dhcp.@dnsmasq[0].confdir='/tmp/dnsmasq.d'
 uci -q commit dhcp
 
-# ---- 网络拓扑：LAN1-3 上网，LAN4 专用于 IPTV（VLAN 3300 单播 + 4075 组播）----
+# ---- 网络：LAN1-4 全部在 br-lan；IPTV 走 pon0.3300 静态 L3 接口 + pon0.4075 组播 ----
 while uci -q get network.@device[0] >/dev/null 2>&1; do
     uci -q delete network.@device[0]
 done
@@ -32,6 +33,8 @@ set network.br_lan.type='bridge'
 add_list network.br_lan.ports='lan1'
 add_list network.br_lan.ports='lan2'
 add_list network.br_lan.ports='lan3'
+add_list network.br_lan.ports='lan4'
+set network.br_lan.igmp_snooping='1'
 
 set network.wan_vlan=device
 set network.wan_vlan.name='pon0.100'
@@ -40,50 +43,35 @@ set network.wan_vlan.ifname='pon0'
 set network.wan_vlan.vid='100'
 set network.wan_vlan.macaddr='04:E3:C8:3E:86:38'
 
-set network.iptv_3300=device
-set network.iptv_3300.name='pon0.3300'
-set network.iptv_3300.type='8021q'
-set network.iptv_3300.ifname='pon0'
-set network.iptv_3300.vid='3300'
-add_list network.iptv_3300.egress_qos_mapping='0:5'
-add_list network.iptv_3300.egress_qos_mapping='1:5'
-add_list network.iptv_3300.egress_qos_mapping='2:5'
-add_list network.iptv_3300.egress_qos_mapping='3:5'
-add_list network.iptv_3300.egress_qos_mapping='4:5'
-add_list network.iptv_3300.egress_qos_mapping='5:5'
-add_list network.iptv_3300.egress_qos_mapping='6:5'
-add_list network.iptv_3300.egress_qos_mapping='7:5'
-set network.iptv_3300.rpfilter='0'
-set network.iptv_3300.isolate='1'
-set network.iptv_3300.multicast_router='2'
+set network.iptv_pon_vlan=device
+set network.iptv_pon_vlan.name='pon0.3300'
+set network.iptv_pon_vlan.type='8021q'
+set network.iptv_pon_vlan.ifname='pon0'
+set network.iptv_pon_vlan.vid='3300'
+add_list network.iptv_pon_vlan.egress_qos_mapping='0:5'
+add_list network.iptv_pon_vlan.egress_qos_mapping='1:5'
+add_list network.iptv_pon_vlan.egress_qos_mapping='2:5'
+add_list network.iptv_pon_vlan.egress_qos_mapping='3:5'
+add_list network.iptv_pon_vlan.egress_qos_mapping='4:5'
+add_list network.iptv_pon_vlan.egress_qos_mapping='5:5'
+add_list network.iptv_pon_vlan.egress_qos_mapping='6:5'
+add_list network.iptv_pon_vlan.egress_qos_mapping='7:5'
+set network.iptv_pon_vlan.rpfilter='0'
 
-set network.iptv_4075=device
-set network.iptv_4075.name='pon0.4075'
-set network.iptv_4075.type='8021q'
-set network.iptv_4075.ifname='pon0'
-set network.iptv_4075.vid='4075'
-add_list network.iptv_4075.egress_qos_mapping='0:5'
-add_list network.iptv_4075.egress_qos_mapping='1:5'
-add_list network.iptv_4075.egress_qos_mapping='2:5'
-add_list network.iptv_4075.egress_qos_mapping='3:5'
-add_list network.iptv_4075.egress_qos_mapping='4:5'
-add_list network.iptv_4075.egress_qos_mapping='5:5'
-add_list network.iptv_4075.egress_qos_mapping='6:5'
-add_list network.iptv_4075.egress_qos_mapping='7:5'
-set network.iptv_4075.rpfilter='0'
-set network.iptv_4075.isolate='1'
-set network.iptv_4075.learning='0'
-set network.iptv_4075.unicast_flood='0'
-set network.iptv_4075.broadcast_flood='0'
-set network.iptv_4075.multicast_router='0'
-
-set network.br_iptv=device
-set network.br_iptv.name='br-iptv'
-set network.br_iptv.type='bridge'
-add_list network.br_iptv.ports='lan4'
-add_list network.br_iptv.ports='pon0.3300'
-add_list network.br_iptv.ports='pon0.4075'
-set network.br_iptv.igmp_snooping='0'
+set network.iptv_mcast_vlan=device
+set network.iptv_mcast_vlan.name='pon0.4075'
+set network.iptv_mcast_vlan.type='8021q'
+set network.iptv_mcast_vlan.ifname='pon0'
+set network.iptv_mcast_vlan.vid='4075'
+add_list network.iptv_mcast_vlan.egress_qos_mapping='0:5'
+add_list network.iptv_mcast_vlan.egress_qos_mapping='1:5'
+add_list network.iptv_mcast_vlan.egress_qos_mapping='2:5'
+add_list network.iptv_mcast_vlan.egress_qos_mapping='3:5'
+add_list network.iptv_mcast_vlan.egress_qos_mapping='4:5'
+add_list network.iptv_mcast_vlan.egress_qos_mapping='5:5'
+add_list network.iptv_mcast_vlan.egress_qos_mapping='6:5'
+add_list network.iptv_mcast_vlan.egress_qos_mapping='7:5'
+set network.iptv_mcast_vlan.rpfilter='0'
 
 set network.lan.device='br-lan'
 set network.lan.proto='static'
@@ -97,12 +85,23 @@ set network.wan.ipv6='auto'
 set network.wan.mtu='1492'
 
 set network.iptv=interface
-set network.iptv.device='br-iptv'
-set network.iptv.proto='none'
+set network.iptv.device='pon0.3300'
+set network.iptv.proto='static'
+set network.iptv.ipaddr='10.254.254.2/30'
+set network.iptv.defaultroute='0'
+set network.iptv.peerdns='0'
+set network.iptv.auto='1'
+
+set network.iptv_mcast=interface
+set network.iptv_mcast.device='pon0.4075'
+set network.iptv_mcast.proto='none'
+set network.iptv_mcast.auto='1'
 commit network
 EOT
 
-# ---- PON 身份与 IPTV（与现网 SG651H 克隆一致）----
+# ---- PON 身份 + IPTV L3 融合代理 ----
+# 注意：OLT 在 VLAN3300 上按 pbits=0x20 过滤，需全部 skb priority 映射到 PCP5，
+# 否则 omcproxy 的 IGMPv3 report（p=0）被丢弃、换台拉不到新组播流。
 uci -q batch <<'EOT'
 set pon.pon.enabled='1'
 set pon.pon.mode='xgpon'
@@ -111,13 +110,115 @@ set pon.pon.vendor_id='STAR'
 set pon.pon.serial_number='STAR173E8638'
 set pon.pon.onu_mac='04:E3:C8:3E:86:38'
 set pon.iptv='iptv'
-set pon.iptv.mode='dedicated'
+set pon.iptv.mode='l3_proxy'
 set pon.iptv.upstream_tagged='1'
 set pon.iptv.upstream_vid='3300'
+set pon.iptv.upstream_pcp='5'
 set pon.iptv.mcast_vid='4075'
+set pon.iptv.igmp_snooping='1'
+set pon.iptv.multicast_querier='1'
 set pon.iptv.mcast_hw='1'
+set pon.iptv.l3_proto='static'
+set pon.iptv.l3_ipaddr='10.254.254.2/30'
+set pon.iptv.l3_query_interval='30'
+set pon.iptv.l3_downstream='lan'
 commit pon
 EOT
+
+# ---- 防火墙：iptv zone + IGMP / 组播转发规则 ----
+uci -q batch <<'EOT'
+delete firewall.iptv_zone
+delete firewall.iptv_igmp_in
+delete firewall.iptv_mcast_fwd
+delete firewall.iptv_mld_in
+delete firewall.iptv_mcast6_fwd
+
+set firewall.iptv_zone=zone
+set firewall.iptv_zone.name='iptv'
+add_list firewall.iptv_zone.network='iptv'
+add_list firewall.iptv_zone.network='iptv_mcast'
+set firewall.iptv_zone.input='REJECT'
+set firewall.iptv_zone.output='ACCEPT'
+set firewall.iptv_zone.forward='REJECT'
+set firewall.iptv_zone.masq='0'
+
+set firewall.iptv_igmp_in=rule
+set firewall.iptv_igmp_in.name='Allow-IPTV-IGMP'
+set firewall.iptv_igmp_in.src='iptv'
+set firewall.iptv_igmp_in.family='ipv4'
+set firewall.iptv_igmp_in.proto='igmp'
+set firewall.iptv_igmp_in.target='ACCEPT'
+
+set firewall.iptv_mcast_fwd=rule
+set firewall.iptv_mcast_fwd.name='Allow-IPTV-Multicast'
+set firewall.iptv_mcast_fwd.src='iptv'
+set firewall.iptv_mcast_fwd.dest='lan'
+set firewall.iptv_mcast_fwd.family='ipv4'
+set firewall.iptv_mcast_fwd.proto='udp'
+set firewall.iptv_mcast_fwd.dest_ip='224.0.0.0/4'
+set firewall.iptv_mcast_fwd.target='ACCEPT'
+
+set firewall.iptv_mld_in=rule
+set firewall.iptv_mld_in.name='Allow-IPTV-MLD'
+set firewall.iptv_mld_in.src='iptv'
+set firewall.iptv_mld_in.family='ipv6'
+set firewall.iptv_mld_in.proto='icmp'
+set firewall.iptv_mld_in.src_ip='fe80::/10'
+add_list firewall.iptv_mld_in.icmp_type='130/0'
+add_list firewall.iptv_mld_in.icmp_type='131/0'
+add_list firewall.iptv_mld_in.icmp_type='132/0'
+add_list firewall.iptv_mld_in.icmp_type='143/0'
+set firewall.iptv_mld_in.target='ACCEPT'
+
+set firewall.iptv_mcast6_fwd=rule
+set firewall.iptv_mcast6_fwd.name='Allow-IPTV-Multicast6'
+set firewall.iptv_mcast6_fwd.src='iptv'
+set firewall.iptv_mcast6_fwd.dest='lan'
+set firewall.iptv_mcast6_fwd.family='ipv6'
+set firewall.iptv_mcast6_fwd.proto='udp'
+set firewall.iptv_mcast6_fwd.dest_ip='ff00::/8'
+set firewall.iptv_mcast6_fwd.target='ACCEPT'
+commit firewall
+EOT
+
+# ---- omcproxy：IPTV L3 组播代理（删除系统自带的 wan/wan6 -> lan 默认项）----
+while uci -q get omcproxy.@proxy[0] >/dev/null 2>&1; do
+    up=$(uci -q get omcproxy.@proxy[0].uplink)
+    case "$up" in
+        wan|wan6) uci -q delete omcproxy.@proxy[0] ;;
+        *) break ;;
+    esac
+done
+uci -q batch <<'EOT'
+set omcproxy.iptv_proxy=proxy
+set omcproxy.iptv_proxy.scope='organization'
+set omcproxy.iptv_proxy.uplink='iptv_mcast'
+set omcproxy.iptv_proxy.igmp_uplink='iptv'
+set omcproxy.iptv_proxy.downlink='lan'
+set omcproxy.iptv_proxy.fast_leave='1'
+set omcproxy.iptv_proxy.query_interval='30'
+commit omcproxy
+EOT
+
+# ---- udpxy：组播转 HTTP 单播（LAN 任意设备可直接播放）----
+if [ -x /etc/init.d/udpxy ]; then
+    uci -q batch <<'EOT'
+set udpxy.@udpxy[0].disabled='0'
+set udpxy.@udpxy[0].bind='0.0.0.0'
+set udpxy.@udpxy[0].port='4022'
+set udpxy.@udpxy[0].source='192.168.2.1'
+set udpxy.@udpxy[0].mcsub_renew='30'
+set udpxy.@udpxy[0].respawn='1'
+set udpxy.@udpxy[0].status='1'
+set udpxy.@udpxy[0].verbose='0'
+commit udpxy
+EOT
+fi
+
+# 确保相关服务开机启动
+for svc in omcproxy udpxy rtl9617c-iptv; do
+    [ -x "/etc/init.d/$svc" ] && /etc/init.d/$svc enable 2>/dev/null
+done
 
 # BBR 需要 fq 作为默认 qdisc（kmod-tcp-bbr 只设拥塞控制算法）
 [ -e /etc/sysctl.d/13-default-qdisc.conf ] || \
