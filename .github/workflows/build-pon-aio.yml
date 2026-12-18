@@ -23,6 +23,8 @@ env:
   TARGET_DIR: rtl9617c/generic
   DEVICE: youhua_pt1500_h10_2p5g
   VARIANT: pon-aio-hp
+  SINGBOX_VERSION: 1.14.9
+  SINGBOX_HASH: 0ab5b568826632ee4e38354b269bf30d6737ac20639c48da03d4bc8c191beef3
 
 jobs:
   build:
@@ -112,9 +114,22 @@ jobs:
           grep -q 'hysteria_hopping_port' "$HP/root/etc/homeproxy/scripts/update_subscriptions.uc" || { echo "hy2 mport fix missing"; exit 1; }
           grep -q 'wGET(url, ua, insecure)' "$HP/root/etc/homeproxy/scripts/homeproxy.uc" || { echo "allow_insecure fix missing"; exit 1; }
           grep -q '^function ruleset_spec' "$HP/root/etc/homeproxy/scripts/generate_client.uc" || { echo "ruleset_spec hoist fix missing"; exit 1; }
+          grep -q "match_response" "$HP/root/etc/homeproxy/scripts/generate_client.uc" || { echo "sing-box 1.14 DNS migration missing"; exit 1; }
+          grep -q "action: 'evaluate'" "$HP/root/etc/homeproxy/scripts/generate_client.uc" || { echo "sing-box 1.14 evaluate action missing"; exit 1; }
           test -f "$HP/root/etc/homeproxy/ruleset/geosite-cn.srs" || { echo "local ruleset missing"; exit 1; }
           sh -n "$HP/root/etc/init.d/homeproxy"
           echo "fixed homeproxy installed"
+
+      - name: Bump sing-box core to v${{ env.SINGBOX_VERSION }}
+        run: |
+          cd openwrt
+          SB=feeds/packages/net/sing-box/Makefile
+          [ -f "$SB" ] || { echo "sing-box package Makefile missing"; exit 1; }
+          sed -i -E "s/^PKG_VERSION:=.*/PKG_VERSION:=${SINGBOX_VERSION}/" "$SB"
+          sed -i -E "s/^PKG_HASH:=.*/PKG_HASH:=${SINGBOX_HASH}/" "$SB"
+          grep -q "^PKG_VERSION:=${SINGBOX_VERSION}$" "$SB" || { echo "sing-box version bump failed"; exit 1; }
+          grep -q "^PKG_HASH:=${SINGBOX_HASH}$" "$SB" || { echo "sing-box hash bump failed"; exit 1; }
+          grep -E '^(PKG_VERSION|PKG_HASH|PKG_SOURCE):' "$SB"
 
       - name: Inject image files
         run: |
@@ -176,6 +191,9 @@ jobs:
                    luci-app-udpxy luci-i18n-udpxy-zh-cn; do
             grep -q "^${p} " bin/targets/$TARGET_DIR/*.manifest || echo "WARN: $p missing in manifest"
           done
+          test -f "dl/sing-box-${SINGBOX_VERSION}.tar.gz" || { echo "sing-box ${SINGBOX_VERSION} source not downloaded"; exit 1; }
+          grep -q "^sing-box - ${SINGBOX_VERSION}-r" bin/targets/$TARGET_DIR/*.manifest || { echo "manifest sing-box is not ${SINGBOX_VERSION}"; grep -E '^sing-box ' bin/targets/$TARGET_DIR/*.manifest; exit 1; }
+          echo "sing-box ${SINGBOX_VERSION} core OK"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
