@@ -102,10 +102,10 @@ jobs:
           done
           ls feeds/rtl9617c
 
-      - name: Install fixed homeproxy (walabc/homeproxy @ walabc)
+      - name: Install homeproxy-w (walabc/homeproxy-w @ main)
         run: |
           cd openwrt
-          git clone --depth 1 -b walabc https://github.com/walabc/homeproxy.git /tmp/homeproxy-fixed
+          git clone --depth 1 -b main https://github.com/walabc/homeproxy-w.git /tmp/homeproxy-fixed
           rm -rf feeds/luci/applications/luci-app-homeproxy
           cp -a /tmp/homeproxy-fixed feeds/luci/applications/luci-app-homeproxy
           rm -rf feeds/luci/applications/luci-app-homeproxy/.git

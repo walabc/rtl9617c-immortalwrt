@@ -10,7 +10,7 @@
 
 ## homeproxy 修复版来源
 
-`walabc/homeproxy` 的三个修复分支（base = immortalwrt/homeproxy master）：
+homeproxy 来自独立维护项目 `walabc/homeproxy-w`（`main` 分支，已与上游断开）：
 
 | 分支 | commit | 内容 |
 |---|---|---|
